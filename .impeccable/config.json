@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-31T05:02:54.065Z",
+        "reason": "用户原版设计：四角绿色呼吸灯(#00ff00)辉光存在于改造前两个提交(本地306d376/创空间4b31fe3)，refinement保留既有视觉身份"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-31T05:02:54.082Z",
+        "reason": "用户原版设计：青蓝紫渐变播放按钮(#00d4ff→#8a00ff)配白字来自改造前提交(306d376/4b31fe3)，调色板按brief锁定，如需WCAG合规需用户另行决定"
+      }
+    ]
+  }
+}

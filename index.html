@@ -5,51 +5,35 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>杨杰制作 - 互动式音频律动播放器</title>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
 
         :root {
-            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            --accent-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-            --dark-bg: rgba(0, 0, 0, 0.85);
-            --glass-bg: rgba(255, 255, 255, 0.1);
-            --glass-border: rgba(255, 255, 255, 0.2);
+            --btn-radius: 28px;
+            --btn-padding: 12px 26px;
         }
 
-        body {
-            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
-            background: var(--dark-bg);
-            color: #fff;
-            min-height: 100vh;
-            overflow: hidden;
-            position: relative;
-        }
-
-        .rainbow-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
+        html, body {
             height: 100%;
-            background: linear-gradient(45deg, 
-                rgba(255, 0, 0, 0.1), 
-                rgba(255, 154, 0, 0.1), 
-                rgba(208, 222, 33, 0.1), 
-                rgba(79, 220, 74, 0.1), 
-                rgba(63, 218, 216, 0.1), 
-                rgba(47, 201, 226, 0.1), 
-                rgba(28, 137, 235, 0.1), 
-                rgba(23, 51, 235, 0.1), 
-                rgba(255, 0, 0, 0.1));
-            background-size: 400% 400%;
-            animation: rainbowFlow 20s ease infinite;
+            margin: 0;
+            font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, "Microsoft YaHei", sans-serif;
+            color: #fff;
+            overflow: hidden;
+            background: url('background.jpg') no-repeat center center fixed;
+            background-size: cover;
+        }
+
+        #rainbowOverlay {
+            position: fixed;
+            inset: 0;
             pointer-events: none;
-            z-index: -1;
-            opacity: 0.3;
-            transition: opacity 0.3s ease;
+            background: linear-gradient(270deg, rgba(255,0,64,0.18), rgba(255,128,0,0.18), rgba(64,255,64,0.18), rgba(0,191,255,0.18), rgba(128,0,255,0.18));
+            background-size: 1400% 1400%;
+            mix-blend-mode: overlay;
+            opacity: 0.25;
+            transition: opacity 0.25s linear, filter 0.25s linear;
+            z-index: 0;
+            animation: rainbowFlow 20s linear infinite;
+            will-change: opacity, filter;
         }
 
         @keyframes rainbowFlow {
@@ -60,157 +44,162 @@
 
         .player-container {
             position: absolute;
-            top: 50%;
             left: 50%;
+            top: 50%;
             transform: translate(-50%, -50%);
             width: min(920px, 92vw);
             max-height: calc(100vh - 32px);
             overflow-y: auto;
             overscroll-behavior: contain;
-            background: rgba(0, 0, 0, 0.7);
-            backdrop-filter: blur(20px);
-            border-radius: 24px;
-            border: 1px solid var(--glass-border);
-            padding: 24px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-            z-index: 10;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            background: linear-gradient(180deg, rgba(0,0,0,0.28), rgba(0,0,0,0.18));
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.06);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+            backdrop-filter: blur(8px) saturate(120%);
+            z-index: 2;
         }
 
         .player-container::-webkit-scrollbar { width: 6px; }
         .player-container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
 
-        .status-lights {
-            display: flex;
-            justify-content: center;
-            gap: 12px;
-            margin-bottom: 16px;
-        }
-
-        .light {
-            width: 8px;
-            height: 8px;
+        .status-light {
+            position: absolute;
+            width: 12px;
+            height: 12px;
             border-radius: 50%;
-            background: rgba(255, 255, 255, 0.3);
-            transition: all 0.3s ease;
+            background-color: #00ff00;
+            box-shadow: 0 0 8px #00ff00;
+            z-index: 10;
+            opacity: 0.3;
+            transition: opacity 0.3s ease;
         }
 
-        .light.active {
-            animation: light-pulse 2s infinite;
+        .light-top-left { top: 15px; left: 15px; }
+        .light-top-right { top: 15px; right: 15px; }
+        .light-bottom-left { bottom: 15px; left: 15px; }
+        .light-bottom-right { bottom: 15px; right: 15px; }
+
+        @keyframes breathe {
+            0% { opacity: 0.3; box-shadow: 0 0 5px #00ff00; }
+            50% { opacity: 1; box-shadow: 0 0 15px #00ff00; }
+            100% { opacity: 0.3; box-shadow: 0 0 5px #00ff00; }
         }
 
-        .light.red.active { background: #ff4757; box-shadow: 0 0 10px #ff4757; }
-        .light.orange.active { background: #ffa502; box-shadow: 0 0 10px #ffa502; }
-        .light.yellow.active { background: #eccc68; box-shadow: 0 0 10px #eccc68; }
-        .light.blue.active { background: #3742fa; box-shadow: 0 0 10px #3742fa; }
-
-        @keyframes light-pulse {
-            0%, 100% { opacity: 0.6; transform: scale(1); }
-            50% { opacity: 1; transform: scale(1.2); }
+        .is-playing .status-light {
+            animation: breathe 2s ease-in-out infinite;
         }
 
         .visual-wrap {
-            position: relative;
             width: 100%;
-            height: 220px;
-            border-radius: 16px;
-            overflow: hidden;
-            background: rgba(0, 0, 0, 0.5);
-            margin-bottom: 16px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 8px;
+            box-sizing: border-box;
+            z-index: 2;
         }
 
         #visualizer {
             width: 100%;
-            height: 100%;
+            height: 220px;
+            border-radius: 10px;
             display: block;
+            background: linear-gradient(180deg, rgba(0,0,0,0.18), rgba(0,0,0,0.05));
+            box-shadow: inset 0 2px 12px rgba(0,0,0,0.6), 0 6px 30px rgba(0,0,0,0.45);
+            z-index: 2;
         }
 
         .track-info {
-            text-align: center;
-            margin-bottom: 12px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            font-size: 15px;
+            color: rgba(255,255,255,0.9);
+            z-index: 2;
+            position: relative;
         }
 
         .track-header {
+            width: 100%;
             display: flex;
             align-items: center;
+            justify-content: space-between;
             gap: 12px;
-            margin-bottom: 10px;
-            text-align: left;
-        }
-
-        #rotatingAvatar {
-            width: 56px;
-            height: 56px;
-            border-radius: 50%;
-            object-fit: cover;
-            border: 2px solid rgba(255, 255, 255, 0.35);
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-            flex-shrink: 0;
-            transition: box-shadow 0.3s ease;
-        }
-
-        .player-container.is-playing #rotatingAvatar {
-            box-shadow: 0 0 18px rgba(240, 147, 251, 0.55);
         }
 
         .title-block {
             flex: 1;
             min-width: 0;
+            text-align: left;
         }
 
         .track-title {
-            font-size: 18px;
-            font-weight: 600;
-            background: var(--accent-gradient);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            font-weight: 600;
         }
 
         .track-sub {
             font-size: 12px;
-            color: rgba(255, 255, 255, 0.55);
+            color: rgba(255,255,255,0.55);
             margin-top: 3px;
         }
 
         .time-text {
             font-size: 12px;
-            color: rgba(255, 255, 255, 0.75);
+            color: rgba(255,255,255,0.75);
             font-variant-numeric: tabular-nums;
             white-space: nowrap;
             flex-shrink: 0;
         }
 
-        .progress {
-            width: 100%;
-            height: 6px;
-            border-radius: 3px;
-            background: rgba(255, 255, 255, 0.2);
-            outline: none;
+        .progress, .volume-slider {
+            appearance: none;
             -webkit-appearance: none;
-            accent-color: #ffd700;
+            height: 6px;
+            background: rgba(255,255,255,0.08);
+            border-radius: 6px;
+            outline: none;
             cursor: pointer;
-            margin: 4px 0;
         }
 
-        .progress::-webkit-slider-thumb {
+        .progress { width: 100%; margin: 2px 0; }
+
+        .progress::-webkit-slider-thumb,
+        .volume-slider::-webkit-slider-thumb {
             -webkit-appearance: none;
             width: 14px;
             height: 14px;
             border-radius: 50%;
-            background: #ffd700;
-            cursor: pointer;
-            box-shadow: 0 0 6px rgba(255, 215, 0, 0.6);
+            background: linear-gradient(90deg, #fff, #ffd700);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            border: 2px solid rgba(255,255,255,0.9);
+        }
+
+        .progress::-moz-range-thumb,
+        .volume-slider::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: linear-gradient(90deg, #fff, #ffd700);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            border: 2px solid rgba(255,255,255,0.9);
         }
 
         .bottom-row {
+            width: 100%;
             display: flex;
             align-items: center;
             gap: 8px;
-            margin-top: 6px;
         }
 
         .icon-btn {
@@ -221,22 +210,18 @@
             padding: 4px 6px;
             border-radius: 6px;
             line-height: 1;
+            color: #fff;
         }
 
-        .icon-btn:hover { background: rgba(255, 255, 255, 0.12); }
+        .icon-btn:hover { background: rgba(255,255,255,0.12); }
 
-        .volume-slider {
-            width: 120px;
-            height: 5px;
-            accent-color: #ffd700;
-            cursor: pointer;
-        }
+        .volume-slider { width: 120px; margin-left: 5px; }
 
         .spacer { flex: 1; }
 
         .list-toggle {
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.18);
             color: #fff;
             font-size: 12px;
             padding: 6px 12px;
@@ -246,65 +231,91 @@
             white-space: nowrap;
         }
 
-        .list-toggle:hover { background: rgba(255, 255, 255, 0.16); }
+        .list-toggle:hover { background: rgba(255,255,255,0.16); }
 
         .controls {
             display: flex;
-            justify-content: center;
+            gap: 12px;
             align-items: center;
-            gap: 14px;
-            margin: 14px 0 6px;
+            justify-content: center;
             flex-wrap: wrap;
+            width: 100%;
+            z-index: 2;
         }
 
         .btn {
-            background: var(--glass-bg);
-            border: 1px solid var(--glass-border);
-            color: #fff;
-            padding: 12px 22px;
-            border-radius: 50px;
+            border: none;
             cursor: pointer;
+            padding: var(--btn-padding);
+            border-radius: var(--btn-radius);
+            color: #fff;
+            font-weight: 600;
             font-size: 14px;
-            transition: all 0.3s ease;
-            backdrop-filter: blur(10px);
+            background: linear-gradient(90deg, rgba(255,0,64,0.95), rgba(255,128,0,0.95), rgba(64,255,64,0.95));
+            background-size: 300% 300%;
+            transition: transform 0.28s cubic-bezier(.2,.9,.2,1), box-shadow 0.28s, filter 0.28s;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.5);
             display: flex;
             align-items: center;
             gap: 8px;
         }
 
+        .btn:active { transform: scale(0.98); }
+
         .btn:hover {
-            background: rgba(255, 255, 255, 0.2);
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            transform: scale(1.08);
+            filter: saturate(1.15) brightness(1.05);
+            box-shadow: 0 12px 36px rgba(0,0,0,0.55), 0 0 30px rgba(255,255,255,0.06) inset;
+            background-position: 100% 50%;
         }
 
-        .btn:active { transform: translateY(0); }
+        .btn.play {
+            padding: 14px 34px;
+            font-size: 16px;
+            background: linear-gradient(90deg, #00d4ff, #0066ff, #8a00ff);
+            background-size: 300% 300%;
+        }
 
         .btn.active {
             outline: 2px solid #ffd700;
-            outline-offset: 1px;
-            box-shadow: 0 0 14px rgba(255, 215, 0, 0.45);
-            background: rgba(255, 215, 0, 0.12);
+            outline-offset: 2px;
         }
 
-        .play-btn {
-            background: var(--primary-gradient);
-            border: none;
-            padding: 14px 32px;
-            font-size: 16px;
-            font-weight: 600;
+        .avatar-wrapper {
+            margin-top: 2px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2;
         }
 
-        .play-btn:hover {
-            background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+        #rotatingAvatar {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid rgba(255,255,255,0.3);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+            display: block;
+        }
+
+        @keyframes rotateAvatar {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .is-playing #rotatingAvatar {
+            animation: rotateAvatar 8s linear infinite;
         }
 
         .playlist-wrap {
-            margin-top: 14px;
+            width: 100%;
+            margin-top: 2px;
             max-height: 208px;
             overflow-y: auto;
-            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            border-top: 1px solid rgba(255,255,255,0.12);
             padding-top: 8px;
+            z-index: 2;
         }
 
         .playlist-wrap[hidden] { display: none; }
@@ -316,6 +327,7 @@
             list-style: none;
             margin: 0;
             padding: 0;
+            width: 100%;
         }
 
         .playlist li {
@@ -326,22 +338,22 @@
             border-radius: 8px;
             cursor: pointer;
             font-size: 13px;
-            color: rgba(255, 255, 255, 0.85);
+            color: rgba(255,255,255,0.85);
             transition: background 0.15s ease;
             user-select: none;
         }
 
-        .playlist li:hover { background: rgba(255, 255, 255, 0.08); }
+        .playlist li:hover { background: rgba(255,255,255,0.08); }
 
         .playlist li.current {
-            background: linear-gradient(90deg, rgba(157, 80, 187, 0.35), rgba(240, 147, 43, 0.18));
+            background: linear-gradient(90deg, rgba(255,0,64,0.30), rgba(255,128,0,0.22), rgba(64,255,64,0.16));
             color: #fff;
         }
 
         .pl-idx {
             width: 22px;
             text-align: right;
-            font-size: 11px;
+            font-size: 12px;
             opacity: 0.55;
             font-variant-numeric: tabular-nums;
             flex-shrink: 0;
@@ -382,38 +394,36 @@
 
         .hint {
             text-align: center;
-            margin-top: 12px;
             font-size: 12px;
-            color: rgba(255, 255, 255, 0.55);
+            color: rgba(255,255,255,0.55);
+            z-index: 2;
         }
 
         @media (max-width: 600px) {
-            .player-container { padding: 16px; }
-            .controls { gap: 8px; }
-            .btn { padding: 10px 16px; font-size: 13px; }
-            .visual-wrap { height: 160px; }
-            .playlist-wrap { max-height: 160px; }
+            .player-container { padding: 14px; gap: 10px; }
+            #visualizer { height: 160px; }
+            .track-title { font-size: 13px; }
+            .btn { padding: 10px 18px; font-size: 13px; border-radius: 22px; }
+            .btn.play { padding: 12px 24px; font-size: 14px; }
             .volume-slider { width: 80px; }
-            .track-title { font-size: 15px; }
-            .time-text { font-size: 11px; }
+            #rotatingAvatar { width: 70px; height: 70px; }
+            .playlist-wrap { max-height: 160px; }
             .hint { font-size: 11px; }
         }
 
         @media (max-height: 700px) {
-            .visual-wrap { height: 150px; }
+            #visualizer { height: 150px; }
         }
     </style>
 </head>
 <body>
-    <div class="rainbow-overlay" id="rainbowOverlay"></div>
-    
+    <div id="rainbowOverlay"></div>
+
     <div class="player-container" id="mainContainer">
-        <div class="status-lights">
-            <div class="light red" id="light1"></div>
-            <div class="light orange" id="light2"></div>
-            <div class="light yellow" id="light3"></div>
-            <div class="light blue" id="light4"></div>
-        </div>
+        <div class="status-light light-top-left"></div>
+        <div class="status-light light-top-right"></div>
+        <div class="status-light light-bottom-left"></div>
+        <div class="status-light light-bottom-right"></div>
 
         <div class="visual-wrap">
             <canvas id="visualizer"></canvas>
@@ -421,7 +431,6 @@
 
         <div class="track-info">
             <div class="track-header">
-                <img id="rotatingAvatar" src="image.jpg" alt="封面">
                 <div class="title-block">
                     <div class="track-title" id="trackTitle">准备中…</div>
                     <div class="track-sub" id="trackSub"></div>
@@ -437,11 +446,15 @@
             </div>
         </div>
 
+        <div class="avatar-wrapper">
+            <img id="rotatingAvatar" src="image.jpg" alt="封面">
+        </div>
+
         <div class="controls">
             <button class="btn" id="prevBtn" title="上一首 (←)">
                 <span>⏮</span> 上一首
             </button>
-            <button class="btn play-btn" id="playBtn" title="播放/暂停 (空格)">
+            <button class="btn play" id="playBtn" title="播放/暂停 (空格)">
                 <span>▶</span> 播放
             </button>
             <button class="btn" id="nextBtn" title="下一首 (→)">
@@ -638,10 +651,8 @@
                 eq.innerHTML = "<span></span><span></span><span></span>";
                 li.appendChild(idx); li.appendChild(name); li.appendChild(eq);
                 li.addEventListener("click", function () {
-                    if (i !== currentTrack || !isPlaying) {
-                        if (i !== currentTrack) history.push(currentTrack);
-                        loadTrack(i);
-                    }
+                    if (i !== currentTrack) history.push(currentTrack);
+                    if (i !== currentTrack || !isPlaying) loadTrack(i);
                 });
                 playlistEl.appendChild(li);
             });
@@ -788,7 +799,6 @@
         const canvas = document.getElementById("visualizer");
         const ctx = canvas.getContext("2d");
         const colorOverlay = document.getElementById("rainbowOverlay");
-        const lightEls = Array.prototype.slice.call(document.querySelectorAll(".light"));
 
         let audioCtx = null;
         let analyser = null;
@@ -898,10 +908,6 @@
             const avg = sum / bl;
             peak = Math.max(peak - decay, avg);
             colorOverlay.style.opacity = (0.12 + Math.min(peak / 800, 0.5)).toFixed(3);
-
-            for (let i = 0; i < lightEls.length; i++) {
-                lightEls[i].classList.toggle("active", isPlaying);
-            }
 
             const W = canvas.clientWidth;
             const H = canvas.clientHeight;
