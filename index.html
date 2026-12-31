@@ -399,6 +399,66 @@
             z-index: 2;
         }
 
+        .list-toggle:disabled { opacity: 0.6; cursor: default; }
+
+        .pl-badge {
+            display: inline-block;
+            margin-left: 6px;
+            padding: 1px 6px;
+            font-size: 12px;
+            line-height: 1.4;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.12);
+            border: 1px solid rgba(255,255,255,0.25);
+            color: rgba(255,255,255,0.8);
+            vertical-align: middle;
+        }
+
+        .pl-dl {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            color: rgba(255,255,255,0.75);
+            text-decoration: none;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+
+        .playlist li:hover .pl-dl { display: inline-flex; }
+
+        .pl-dl:hover { background: rgba(255,255,255,0.12); color: #ffd700; }
+
+        .toast {
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-90px);
+            z-index: 60;
+            max-width: 86vw;
+            padding: 10px 18px;
+            border-radius: 12px;
+            background: rgba(0,0,0,0.82);
+            border: 1px solid rgba(255,255,255,0.18);
+            backdrop-filter: blur(8px);
+            color: #fff;
+            font-size: 13px;
+            opacity: 0;
+            transition: transform 0.3s cubic-bezier(.2,.9,.2,1), opacity 0.3s;
+            pointer-events: none;
+            text-align: center;
+        }
+
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        .toast.ok { border-color: rgba(64,255,64,0.55); }
+        .toast.err { border-color: rgba(255,90,90,0.65); }
+
+        @media (hover: none) {
+            .pl-dl { display: inline-flex; opacity: 0.7; }
+        }
+
         @media (max-width: 600px) {
             .player-container { padding: 14px; gap: 10px; }
             #visualizer { height: 160px; }
@@ -442,7 +502,9 @@
                 <button class="icon-btn" id="muteBtn" title="静音 (M)" aria-label="静音">🔊</button>
                 <input type="range" class="volume-slider" id="volume" min="0" max="1" step="0.01" value="0.8" aria-label="音量">
                 <div class="spacer"></div>
+                <button class="list-toggle" id="uploadBtn" hidden title="上传歌曲：后端校验后永久保存到云端曲库">📤 上传歌曲</button>
                 <button class="list-toggle" id="listToggle" aria-expanded="true">🎵 曲目列表 (16) ▾</button>
+                <input type="file" id="uploadInput" accept=".mp3,.m4a,.aac,.wav,.flac,.ogg" hidden aria-hidden="true">
             </div>
         </div>
 
@@ -477,8 +539,10 @@
         <audio id="audio" preload="metadata" crossorigin="anonymous"></audio>
     </div>
 
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
     <script>
-        const TRACKS = [
+        const BASE_TRACKS = [
             { name: "你有没有真的爱过我", path: "music/music1.mp3" },
             { name: "芭芭贝斯", path: "music/music2.mp3" },
             { name: "殇雪", path: "music/music3.mp3" },
@@ -496,7 +560,8 @@
             { name: "digidi", path: "music/music15.mp3" },
             { name: "听闻远方有你", path: "music/music16.mp3" }
         ];
-        const TOTAL = TRACKS.length;
+        let TRACKS = BASE_TRACKS.slice();
+        let TOTAL = TRACKS.length;
 
         const audio = document.getElementById("audio");
         const playBtn = document.getElementById("playBtn");
@@ -508,6 +573,9 @@
         const volumeSlider = document.getElementById("volume");
         const progress = document.getElementById("progress");
         const listToggle = document.getElementById("listToggle");
+        const uploadBtn = document.getElementById("uploadBtn");
+        const uploadInput = document.getElementById("uploadInput");
+        const toastEl = document.getElementById("toast");
         const playlistWrap = document.getElementById("playlistWrap");
         const playlistEl = document.getElementById("playlist");
         const trackTitle = document.getElementById("trackTitle");
@@ -646,10 +714,24 @@
                 const name = document.createElement("span");
                 name.className = "pl-name";
                 name.textContent = t.name;
+                if (t.uploaded) {
+                    const badge = document.createElement("span");
+                    badge.className = "pl-badge";
+                    badge.textContent = "上传";
+                    name.appendChild(badge);
+                }
                 const eq = document.createElement("span");
                 eq.className = "eq";
                 eq.innerHTML = "<span></span><span></span><span></span>";
-                li.appendChild(idx); li.appendChild(name); li.appendChild(eq);
+                const dl = document.createElement("a");
+                dl.className = "pl-dl";
+                dl.href = t.path;
+                const ext = (t.ext || t.path.split(".").pop() || "mp3").replace(/^\./, "").toLowerCase();
+                dl.download = t.name + "." + ext;
+                dl.title = "下载这首歌";
+                dl.textContent = "⬇";
+                dl.addEventListener("click", function (e) { e.stopPropagation(); });
+                li.appendChild(idx); li.appendChild(name); li.appendChild(eq); li.appendChild(dl);
                 li.addEventListener("click", function () {
                     if (i !== currentTrack) history.push(currentTrack);
                     if (i !== currentTrack || !isPlaying) loadTrack(i);
@@ -657,6 +739,96 @@
                 playlistEl.appendChild(li);
             });
         }
+
+        // ---- 上传/曲目清单（创空间后端；GitHub Pages 等静态托管自动隐藏上传入口）----
+        let pendingIdx = -1;
+        let uploadCfg = {};
+        let uploading = false;
+        let toastTimer = null;
+
+        function toast(msg, ok) {
+            toastEl.textContent = msg;
+            toastEl.className = "toast show " + (ok ? "ok" : "err");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(function () { toastEl.className = "toast"; }, 3600);
+        }
+
+        function refreshTracks() {
+            fetch("/api/tracks").then(function (r) {
+                if (!r.ok) throw new Error(r.status);
+                return r.json();
+            }).then(function (d) {
+                if (!d || !d.ok) throw new Error("bad payload");
+                uploadCfg = d.config || {};
+                const up = (d.tracks || []).map(function (t) {
+                    return { name: t.title, path: t.url, uploaded: true, ext: t.ext };
+                });
+                TRACKS = BASE_TRACKS.concat(up);
+                TOTAL = TRACKS.length;
+                uploadBtn.hidden = false;
+                listToggle.textContent = "🎵 曲目列表 (" + TOTAL + ") " + (playlistWrap.hidden ? "▸" : "▾");
+                renderPlaylist();
+                highlightPlaylist();
+                trackSub.textContent = "第 " + (currentTrack + 1) + " / " + TOTAL + " 首";
+                if (pendingIdx >= 0) {
+                    if (pendingIdx < TRACKS.length) loadTrack(pendingIdx, { autoplay: false });
+                    pendingIdx = -1;
+                }
+            }).catch(function () {
+                uploadBtn.hidden = true; // 无后端可用
+            });
+        }
+
+        function doUpload(file) {
+            if (!file || uploading) return;
+            const allowed = uploadCfg.allowedExts || [".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg"];
+            const ext = "." + (file.name.split(".").pop() || "").toLowerCase();
+            if (allowed.indexOf(ext) < 0) {
+                toast("不支持 " + ext + " 格式，请上传 " + allowed.join(" / "), false);
+                return;
+            }
+            const max = uploadCfg.maxSize || 83886080;
+            if (file.size > max) {
+                toast("文件过大，单首上限 " + Math.round(max / 1048576) + "MB", false);
+                return;
+            }
+            uploading = true;
+            uploadBtn.disabled = true;
+            uploadBtn.textContent = "上传中 0%";
+            const xhr = new XMLHttpRequest();
+            xhr.open("POST", "/api/upload");
+            xhr.setRequestHeader("X-Filename", encodeURIComponent(file.name));
+            xhr.upload.onprogress = function (e) {
+                if (e.lengthComputable) uploadBtn.textContent = "上传中 " + Math.round(e.loaded / e.total * 100) + "%";
+            };
+            function done() {
+                uploading = false;
+                uploadBtn.disabled = false;
+                uploadBtn.textContent = "📤 上传歌曲";
+            }
+            xhr.onload = function () {
+                done();
+                let res = null;
+                try { res = JSON.parse(xhr.responseText); } catch (e) { /* 忽略 */ }
+                if (xhr.status === 200 && res && res.ok) {
+                    toast("已永久添加《" + res.track.title + "》", true);
+                    refreshTracks();
+                } else {
+                    toast((res && res.error) || "上传失败 (" + xhr.status + ")", false);
+                }
+            };
+            xhr.onerror = function () {
+                done();
+                toast("网络错误，上传失败", false);
+            };
+            xhr.send(file);
+        }
+
+        uploadBtn.addEventListener("click", function () { if (!uploading) uploadInput.click(); });
+        uploadInput.addEventListener("change", function () {
+            if (uploadInput.files && uploadInput.files[0]) doUpload(uploadInput.files[0]);
+            uploadInput.value = "";
+        });
 
         // ---- 音频事件 ----
         audio.addEventListener("play", function () {
@@ -1008,7 +1180,8 @@
 
             renderPlaylist();
 
-            const idx = (Number.isInteger(s.idx) && s.idx >= 0 && s.idx < TOTAL) ? s.idx : 0;
+            let idx = (Number.isInteger(s.idx) && s.idx >= 0 && s.idx < TOTAL) ? s.idx : 0;
+            if (idx >= BASE_TRACKS.length) { pendingIdx = idx; idx = 0; } // 上次停在上传曲目，等清单返回后再定位
             resumeIdx = idx;
             resumeTime = Number(s.time) || 0;
             loadTrack(idx, { autoplay: false });
@@ -1018,6 +1191,7 @@
 
             resizeCanvas();
             draw();
+            refreshTracks();
         })();
     </script>
 </body>
